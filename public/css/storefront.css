@@ -549,10 +549,21 @@ textarea {
 }
 
 .card-actions {
-  display: grid;
-  grid-template-columns: 1fr auto;
-  gap: 0.5rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
   margin-top: 0.35rem;
+}
+
+.card-actions-secondary {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.45rem;
+}
+
+.btn-secondary-action {
+  padding: 0.48rem 0.65rem;
+  font-size: 0.8rem;
 }
 
 .btn {
@@ -589,8 +600,13 @@ textarea {
   color: var(--ink);
 }
 
-.btn-outline:hover {
+.btn-outline:hover:not(:disabled) {
   border-color: var(--gold);
+}
+
+.btn-outline:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
 }
 
 .btn-whatsapp {
@@ -598,8 +614,13 @@ textarea {
   color: #fff;
 }
 
-.btn-whatsapp:hover {
+.btn-whatsapp:hover:not(:disabled) {
   background: #177140;
+}
+
+.btn-whatsapp:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
 }
 
 /* Product Detail Page */
@@ -970,6 +991,17 @@ textarea {
 
 .form-error.show {
   display: block;
+}
+
+.direct-product-summary {
+  display: flex;
+  align-items: center;
+  gap: 0.85rem;
+  padding: 0.75rem;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--bg);
+  margin-bottom: 0.9rem;
 }
 
 /* Order confirmation */

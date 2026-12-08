@@ -166,6 +166,7 @@
     const priceEl = container.querySelector('[data-card-price]');
     const stockEl = container.querySelector('[data-card-stock]');
     const addBtn = container.querySelector('[data-add-to-cart]');
+    const directWaBtn = container.querySelector('[data-direct-whatsapp]');
 
     pills.forEach((pill) => {
       pill.addEventListener('click', () => {
@@ -182,10 +183,12 @@
           stockEl.classList.toggle('in', inStock);
           stockEl.classList.toggle('out', !inStock);
         }
-        if (addBtn) {
-          addBtn.setAttribute('data-variant-id', variantId);
-          addBtn.disabled = !inStock;
-        }
+        [addBtn, directWaBtn].forEach((btn) => {
+          if (btn) {
+            btn.setAttribute('data-variant-id', variantId);
+            btn.disabled = !inStock;
+          }
+        });
       });
     });
 
@@ -194,6 +197,14 @@
         const productId = Number(addBtn.getAttribute('data-product-id'));
         const variantId = Number(addBtn.getAttribute('data-variant-id'));
         addToCart(productId, variantId);
+      });
+    }
+
+    if (directWaBtn) {
+      directWaBtn.addEventListener('click', () => {
+        const productId = Number(directWaBtn.getAttribute('data-product-id'));
+        const variantId = Number(directWaBtn.getAttribute('data-variant-id'));
+        openDirectOrderModal(productId, variantId);
       });
     }
   }
@@ -245,13 +256,22 @@
             ${defaultVariant && defaultVariant.in_stock ? escapeHtml(t.inStock) : escapeHtml(t.outOfStock)}
           </span>
         </div>
-        <div style="display:flex; gap:0.5rem; margin-top:0.35rem;">
-          <button type="button" class="btn btn-primary" style="flex:1;" data-add-to-cart data-product-id="${
+        <div style="display:flex; flex-direction:column; gap:0.5rem; margin-top:0.35rem;">
+          <button type="button" class="btn btn-whatsapp" data-direct-whatsapp data-product-id="${
             product.id
           }" data-variant-id="${defaultVariant ? defaultVariant.id : ''}" ${
             !defaultVariant || !defaultVariant.in_stock ? 'disabled' : ''
-          }>${escapeHtml(t.addToCart)}</button>
-          <a href="/product/${product.id}" class="btn btn-outline">${escapeHtml(t.viewDetails)}</a>
+          }>${escapeHtml(t.orderWhatsappDirect)}</button>
+          <div style="display:grid; grid-template-columns:1fr 1fr; gap:0.5rem;">
+            <button type="button" class="btn btn-outline btn-secondary-action" data-add-to-cart data-product-id="${
+              product.id
+            }" data-variant-id="${defaultVariant ? defaultVariant.id : ''}" ${
+              !defaultVariant || !defaultVariant.in_stock ? 'disabled' : ''
+            }>${escapeHtml(t.addToCartShort)}</button>
+            <a href="/product/${product.id}" class="btn btn-outline btn-secondary-action">${escapeHtml(
+              t.viewDetails
+            )}</a>
+          </div>
         </div>
       </div>
     `;
@@ -518,8 +538,8 @@
     return customer;
   }
 
-  // Action 1: Submit Order Form to Neon Postgres
   const submitOrderBtn = document.getElementById('submit-order-btn');
+  const whatsappBtn = document.getElementById('whatsapp-order-btn');
   const successModal = document.getElementById('order-success-modal');
   const closeSuccessBtn = document.getElementById('close-order-success');
   const continueShoppingBtn = document.getElementById('continue-shopping-btn');
@@ -527,86 +547,336 @@
   const confirmedSummaryEl = document.getElementById('confirmed-order-summary');
   const confirmedWaLinkEl = document.getElementById('confirmed-whatsapp-link');
 
-  if (submitOrderBtn) {
-    submitOrderBtn.addEventListener('click', async () => {
+  // Shared server order registration + optional WhatsApp launch
+  async function registerOrderOnServer(customer, items) {
+    const res = await fetch('/api/orders', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        customer_name: customer.name,
+        customer_phone: customer.phone,
+        city_id: customer.cityId,
+        delivery_address: customer.address,
+        notes: customer.notes,
+        items: items.map((i) => ({
+          variant_id: i.variant_id,
+          quantity: i.quantity,
+        })),
+      }),
+    });
+    const payload = await res.json().catch(() => null);
+    if (!res.ok || !payload || !payload.ok) {
+      return {
+        ok: false,
+        error: (payload && payload.error) || t.validationOrderError,
+      };
+    }
+    return { ok: true, order: payload.order };
+  }
+
+  function showOrderSuccessModal(order, waUrl, selectedCity) {
+    if (confirmedOrderCodeEl) confirmedOrderCodeEl.textContent = order.order_code;
+    if (confirmedSummaryEl) {
+      confirmedSummaryEl.textContent = `${t.grandTotal}: ${formatMoney(order.total)}${
+        selectedCity ? ' — ' + pick(selectedCity, 'name') : ''
+      }`;
+    }
+    if (confirmedWaLinkEl) {
+      confirmedWaLinkEl.href = waUrl;
+    }
+    if (successModal) successModal.classList.add('open');
+  }
+
+  async function completeOrderAndMaybeOpenWhatsapp({
+    customer,
+    itemsSnapshot,
+    selectedCity,
+    triggerBtn,
+    showError,
+    onSuccess,
+    openWhatsapp,
+  }) {
+    // Open tab synchronously inside user click gesture so popup blockers allow WhatsApp after fetch
+    const waTab = openWhatsapp ? window.open('about:blank', '_blank') : null;
+
+    const originalHtml = triggerBtn ? triggerBtn.innerHTML : '';
+    if (triggerBtn) {
+      triggerBtn.disabled = true;
+      triggerBtn.textContent = t.submittingOrder || '...';
+    }
+
+    try {
+      const result = await registerOrderOnServer(customer, itemsSnapshot);
+      if (!result.ok) {
+        if (waTab && !waTab.closed) waTab.close();
+        showError(result.error);
+        return;
+      }
+
+      const order = result.order;
+      const waUrl = buildWhatsappUrl(
+        itemsSnapshot,
+        customer,
+        {
+          subtotal: order.subtotal,
+          deliveryFee: order.delivery_fee,
+          total: order.total,
+          selectedCity,
+        },
+        order.order_code
+      );
+
+      if (openWhatsapp) {
+        if (waTab && !waTab.closed) {
+          waTab.location.href = waUrl;
+        } else {
+          window.open(waUrl, '_blank', 'noopener,noreferrer');
+        }
+      }
+
+      if (typeof onSuccess === 'function') {
+        onSuccess(order, waUrl);
+      }
+      showOrderSuccessModal(order, waUrl, selectedCity);
+    } catch (_) {
+      if (waTab && !waTab.closed) waTab.close();
+      showError(t.validationOrderError);
+    } finally {
+      if (triggerBtn) {
+        triggerBtn.disabled = false;
+        triggerBtn.innerHTML = originalHtml;
+      }
+    }
+  }
+
+  // Cart Drawer Primary Action: Order via WhatsApp (registers order in Neon DB + opens WhatsApp)
+  if (whatsappBtn) {
+    whatsappBtn.addEventListener('click', () => {
       const customer = validateCheckoutForm();
       if (!customer) return;
 
       const snapshotItems = cart.map((i) => ({ ...i }));
       const totalsSnapshot = computeTotals();
 
-      submitOrderBtn.disabled = true;
-      const originalText = submitOrderBtn.textContent;
-      submitOrderBtn.textContent = t.submittingOrder || '...';
+      completeOrderAndMaybeOpenWhatsapp({
+        customer,
+        itemsSnapshot: snapshotItems,
+        selectedCity: totalsSnapshot.selectedCity,
+        triggerBtn: whatsappBtn,
+        showError: showCheckoutError,
+        openWhatsapp: true,
+        onSuccess: () => {
+          cart = [];
+          saveCart(cart);
+          renderCart();
+          closeCart();
+        },
+      });
+    });
+  }
 
+  // Cart Drawer Secondary Action: Submit Order without WhatsApp
+  if (submitOrderBtn) {
+    submitOrderBtn.addEventListener('click', () => {
+      const customer = validateCheckoutForm();
+      if (!customer) return;
+
+      const snapshotItems = cart.map((i) => ({ ...i }));
+      const totalsSnapshot = computeTotals();
+
+      completeOrderAndMaybeOpenWhatsapp({
+        customer,
+        itemsSnapshot: snapshotItems,
+        selectedCity: totalsSnapshot.selectedCity,
+        triggerBtn: submitOrderBtn,
+        showError: showCheckoutError,
+        openWhatsapp: false,
+        onSuccess: () => {
+          cart = [];
+          saveCart(cart);
+          renderCart();
+          closeCart();
+        },
+      });
+    });
+  }
+
+  // Direct Single-Product WhatsApp Order Modal
+  const directModal = document.getElementById('direct-order-modal');
+  const closeDirectBtn = document.getElementById('close-direct-order');
+  const directImg = document.getElementById('direct-prod-img');
+  const directName = document.getElementById('direct-prod-name');
+  const directMeta = document.getElementById('direct-prod-meta');
+  const directQtyDec = document.getElementById('direct-qty-dec');
+  const directQtyInc = document.getElementById('direct-qty-inc');
+  const directQtyVal = document.getElementById('direct-qty-val');
+  const directCitySelect = document.getElementById('direct-city');
+  const directSubtotalEl = document.getElementById('direct-subtotal');
+  const directDeliveryEl = document.getElementById('direct-delivery');
+  const directTotalEl = document.getElementById('direct-total');
+  const directErrorEl = document.getElementById('direct-error');
+  const directSubmitBtn = document.getElementById('direct-whatsapp-submit');
+
+  let directState = {
+    product: null,
+    variant: null,
+    quantity: 1,
+  };
+
+  function showDirectError(msg) {
+    if (!directErrorEl) return;
+    if (!msg) {
+      directErrorEl.classList.remove('show');
+      directErrorEl.textContent = '';
+      return;
+    }
+    directErrorEl.textContent = msg;
+    directErrorEl.classList.add('show');
+  }
+
+  function getDirectSelectedCity() {
+    if (!directCitySelect || !directCitySelect.value) return null;
+    const id = Number(directCitySelect.value);
+    return cities.find((c) => Number(c.id) === id) || null;
+  }
+
+  function updateDirectTotals() {
+    if (!directState.variant) return;
+    const subtotal = Number(directState.variant.price) * Number(directState.quantity);
+    const selectedCity = getDirectSelectedCity();
+    const deliveryFee = selectedCity ? Number(selectedCity.delivery_fee || 0) : 0;
+    const total = subtotal + deliveryFee;
+
+    if (directQtyVal) directQtyVal.textContent = String(directState.quantity);
+    if (directSubtotalEl) directSubtotalEl.textContent = formatMoney(subtotal);
+    if (directDeliveryEl) {
+      if (!selectedCity) {
+        directDeliveryEl.textContent = `0 ${currency}`;
+      } else if (deliveryFee === 0) {
+        directDeliveryEl.textContent = t.freeDelivery || 'Gratuit';
+      } else {
+        directDeliveryEl.textContent = formatMoney(deliveryFee);
+      }
+    }
+    if (directTotalEl) directTotalEl.textContent = formatMoney(total);
+  }
+
+  function openDirectOrderModal(productId, variantId) {
+    const product = products.find((p) => Number(p.id) === Number(productId));
+    if (!product || !directModal) return;
+    const variant =
+      (product.variants || []).find((v) => Number(v.id) === Number(variantId)) ||
+      (product.variants || []).find((v) => v.in_stock);
+    if (!variant || !variant.in_stock) return;
+
+    directState = { product, variant, quantity: 1 };
+    showDirectError('');
+
+    if (directImg) {
+      directImg.src = product.image_url || '/images/perfume-oud.svg';
+      directImg.alt = pick(product, 'name');
+    }
+    if (directName) directName.textContent = pick(product, 'name');
+    if (directMeta) {
+      directMeta.textContent = `${variant.volume_label} · ${formatMoney(variant.price)}`;
+    }
+
+    if (directCitySelect) {
       try {
-        const res = await fetch('/api/orders', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            customer_name: customer.name,
-            customer_phone: customer.phone,
-            city_id: customer.cityId,
-            delivery_address: customer.address,
-            notes: customer.notes,
-            items: cart.map((i) => ({
-              variant_id: i.variant_id,
-              quantity: i.quantity,
-            })),
-          }),
-        });
+        const savedCity = localStorage.getItem(CITY_KEY);
+        if (savedCity) directCitySelect.value = savedCity;
+      } catch (_) {}
+    }
 
-        const payload = await res.json();
-        if (!res.ok || !payload.ok) {
-          showCheckoutError(payload.error || t.validationOrderError);
-          return;
-        }
+    updateDirectTotals();
+    if (quickViewModal) quickViewModal.classList.remove('open');
+    directModal.classList.add('open');
+  }
 
-        const order = payload.order;
-        if (confirmedOrderCodeEl) confirmedOrderCodeEl.textContent = order.order_code;
-        if (confirmedSummaryEl) {
-          confirmedSummaryEl.textContent = `${t.grandTotal}: ${formatMoney(order.total)} — ${
-            totalsSnapshot.selectedCity ? pick(totalsSnapshot.selectedCity, 'name') : ''
-          }`;
-        }
-        if (confirmedWaLinkEl) {
-          confirmedWaLinkEl.href = buildWhatsappUrl(
-            snapshotItems,
-            customer,
-            {
-              subtotal: order.subtotal,
-              deliveryFee: order.delivery_fee,
-              total: order.total,
-              selectedCity: totalsSnapshot.selectedCity,
-            },
-            order.order_code
-          );
-        }
+  if (directCitySelect) {
+    directCitySelect.addEventListener('change', () => {
+      try {
+        localStorage.setItem(CITY_KEY, directCitySelect.value);
+      } catch (_) {}
+      if (citySelect) {
+        citySelect.value = directCitySelect.value;
+        updateTotals();
+      }
+      updateDirectTotals();
+    });
+  }
 
-        cart = [];
-        saveCart(cart);
-        renderCart();
-        closeCart();
-        if (successModal) successModal.classList.add('open');
-      } catch (_) {
-        showCheckoutError(t.validationOrderError);
-      } finally {
-        submitOrderBtn.disabled = false;
-        submitOrderBtn.textContent = originalText;
+  if (directQtyDec) {
+    directQtyDec.addEventListener('click', () => {
+      if (directState.quantity > 1) {
+        directState.quantity -= 1;
+        updateDirectTotals();
       }
     });
   }
 
-  // Action 2: Order directly via WhatsApp
-  const whatsappBtn = document.getElementById('whatsapp-order-btn');
-  if (whatsappBtn) {
-    whatsappBtn.addEventListener('click', () => {
-      const customer = validateCheckoutForm();
-      if (!customer) return;
+  if (directQtyInc) {
+    directQtyInc.addEventListener('click', () => {
+      directState.quantity = Math.min(50, directState.quantity + 1);
+      updateDirectTotals();
+    });
+  }
 
-      const totals = computeTotals();
-      const waUrl = buildWhatsappUrl(cart, customer, totals, null);
-      window.open(waUrl, '_blank', 'noopener,noreferrer');
+  if (closeDirectBtn && directModal) {
+    closeDirectBtn.addEventListener('click', () => directModal.classList.remove('open'));
+    directModal.addEventListener('click', (e) => {
+      if (e.target === directModal) directModal.classList.remove('open');
+    });
+  }
+
+  if (directSubmitBtn) {
+    directSubmitBtn.addEventListener('click', () => {
+      showDirectError('');
+      if (!directState.product || !directState.variant) return;
+
+      const name = (document.getElementById('direct-name')?.value || '').trim();
+      const phone = (document.getElementById('direct-phone')?.value || '').trim();
+      const address = (document.getElementById('direct-address')?.value || '').trim();
+      const notes = (document.getElementById('direct-notes')?.value || '').trim();
+      const selectedCity = getDirectSelectedCity();
+
+      if (!name || !phone || !address || !selectedCity) {
+        showDirectError(t.validationMissingFields);
+        return;
+      }
+
+      const customer = {
+        name,
+        phone,
+        address,
+        notes,
+        cityId: Number(selectedCity.id),
+      };
+
+      const itemSnapshot = [
+        {
+          product_id: directState.product.id,
+          variant_id: directState.variant.id,
+          name_fr: directState.product.name_fr,
+          name_ar: directState.product.name_ar,
+          volume_label: directState.variant.volume_label,
+          price: Number(directState.variant.price),
+          image_url: directState.product.image_url || '/images/perfume-oud.svg',
+          quantity: directState.quantity,
+        },
+      ];
+
+      completeOrderAndMaybeOpenWhatsapp({
+        customer,
+        itemsSnapshot: itemSnapshot,
+        selectedCity,
+        triggerBtn: directSubmitBtn,
+        showError: showDirectError,
+        openWhatsapp: true,
+        onSuccess: () => {
+          if (directModal) directModal.classList.remove('open');
+        },
+      });
     });
   }
 
