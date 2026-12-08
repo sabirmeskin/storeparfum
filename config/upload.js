@@ -3,35 +3,27 @@ const path = require('path');
 const crypto = require('crypto');
 const multer = require('multer');
 
-const isCloudinaryEnabled = Boolean(
-  process.env.CLOUDINARY_URL && process.env.CLOUDINARY_URL.trim() !== ''
-);
+/**
+ * Normalize CLOUDINARY_URL in case it was pasted with whitespace, quotes,
+ * or a leading "CLOUDINARY_URL=" prefix from the Cloudinary dashboard.
+ */
+function normalizeCloudinaryUrl(rawValue) {
+  if (!rawValue || typeof rawValue !== 'string') return '';
+  let cleaned = rawValue.trim().replace(/^['"]|['"]$/g, '').trim();
+  if (/^CLOUDINARY_URL=/i.test(cleaned)) {
+    cleaned = cleaned.replace(/^CLOUDINARY_URL=/i, '').trim().replace(/^['"]|['"]$/g, '').trim();
+  }
+  return cleaned;
+}
 
 const uploadDir = path.join(__dirname, '..', 'public', 'uploads');
 
-let storage;
-
-if (isCloudinaryEnabled) {
-  const cloudinary = require('cloudinary').v2;
-  const { CloudinaryStorage } = require('multer-storage-cloudinary');
-
-  // cloudinary.v2 automatically reads process.env.CLOUDINARY_URL; enforce HTTPS URLs
-  cloudinary.config({ secure: true });
-
-  storage = new CloudinaryStorage({
-    cloudinary,
-    params: {
-      folder: 'storeparfum',
-      allowed_formats: ['jpg', 'jpeg', 'png', 'webp', 'gif'],
-      transformation: [{ width: 1200, height: 1200, crop: 'limit', quality: 'auto' }],
-    },
-  });
-} else {
+function createDiskStorage() {
   if (!fs.existsSync(uploadDir)) {
     fs.mkdirSync(uploadDir, { recursive: true });
   }
 
-  storage = multer.diskStorage({
+  return multer.diskStorage({
     destination: (_req, _file, cb) => {
       cb(null, uploadDir);
     },
@@ -42,6 +34,48 @@ if (isCloudinaryEnabled) {
       cb(null, `${Date.now()}-${randomHex}${safeExt}`);
     },
   });
+}
+
+let isCloudinaryEnabled = false;
+let storage;
+
+const cleanedCloudinaryUrl = normalizeCloudinaryUrl(process.env.CLOUDINARY_URL);
+
+if (cleanedCloudinaryUrl) {
+  if (!/^cloudinary:\/\//i.test(cleanedCloudinaryUrl)) {
+    console.warn(
+      '[Upload] CLOUDINARY_URL does not start with "cloudinary://"; falling back to local /public/uploads.'
+    );
+  } else {
+    try {
+      process.env.CLOUDINARY_URL = cleanedCloudinaryUrl;
+      const cloudinary = require('cloudinary').v2;
+      const { CloudinaryStorage } = require('multer-storage-cloudinary');
+
+      // cloudinary.v2 automatically reads process.env.CLOUDINARY_URL; enforce HTTPS URLs
+      cloudinary.config({ secure: true });
+
+      storage = new CloudinaryStorage({
+        cloudinary,
+        params: {
+          folder: 'storeparfum',
+          allowed_formats: ['jpg', 'jpeg', 'png', 'webp', 'gif'],
+          transformation: [{ width: 1200, height: 1200, crop: 'limit', quality: 'auto' }],
+        },
+      });
+      isCloudinaryEnabled = true;
+    } catch (err) {
+      console.warn(
+        `[Upload] Cloudinary init failed (${err.message}); falling back to local /public/uploads.`
+      );
+      isCloudinaryEnabled = false;
+      storage = null;
+    }
+  }
+}
+
+if (!storage) {
+  storage = createDiskStorage();
 }
 
 function imageFileFilter(_req, file, cb) {
