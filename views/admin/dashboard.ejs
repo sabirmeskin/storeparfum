@@ -1,0 +1,68 @@
+<%- include('../partials/admin-layout-start') %>
+
+<div class="kpi-grid">
+  <div class="kpi-card">
+    <div class="kpi-label"><%= t.kpiTotalOrders %></div>
+    <div class="kpi-value"><%= kpis.total_orders %></div>
+  </div>
+  <div class="kpi-card">
+    <div class="kpi-label"><%= t.kpiPendingOrders %></div>
+    <div class="kpi-value"><%= kpis.pending_orders %></div>
+  </div>
+  <div class="kpi-card">
+    <div class="kpi-label"><%= t.kpiRevenue %></div>
+    <div class="kpi-value"><%= Number(kpis.total_revenue || 0).toFixed(0) %> <%= settings.currency %></div>
+  </div>
+  <div class="kpi-card">
+    <div class="kpi-label"><%= t.kpiActiveProducts %></div>
+    <div class="kpi-value"><%= kpis.active_products %></div>
+  </div>
+</div>
+
+<div class="card">
+  <div class="card-header">
+    <h2><%= t.recentOrders %></h2>
+    <a href="/admin/orders" class="btn btn-outline btn-sm"><%= t.navOrders %></a>
+  </div>
+
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>Code</th>
+          <th><%= t.waName %></th>
+          <th><%= t.waCity %></th>
+          <th><%= t.grandTotal %></th>
+          <th>Status</th>
+          <th>Date</th>
+        </tr>
+      </thead>
+      <tbody>
+        <% if (recentOrders.length === 0) { %>
+          <tr>
+            <td colspan="6" style="text-align:center; color:var(--ink-muted); padding:1.5rem;">—</td>
+          </tr>
+        <% } %>
+        <% recentOrders.forEach(function(order) { %>
+          <tr>
+            <td><strong><%= order.order_code %></strong></td>
+            <td>
+              <div><%= order.customer_name %></div>
+              <small style="color:var(--ink-muted);"><%= order.customer_phone %></small>
+            </td>
+            <td><%= order.city_name_snapshot %></td>
+            <td><strong><%= Number(order.total).toFixed(0) %> <%= settings.currency %></strong></td>
+            <td>
+              <span class="badge badge-<%= order.status %>">
+                <%= t.statusLabels[order.status] || order.status %>
+              </span>
+            </td>
+            <td><%= new Date(order.created_at).toLocaleDateString() %></td>
+          </tr>
+        <% }) %>
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<%- include('../partials/admin-layout-end') %>

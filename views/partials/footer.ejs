@@ -1,0 +1,14 @@
+<footer class="site-footer">
+  <div class="container footer-inner">
+    <div>
+      <strong><%= pick(settings, 'store_name') %></strong> — <%= pick(settings, 'footer_text') %>
+    </div>
+    <div class="footer-links">
+      <a href="/#catalog"><%= t.navCollection %></a>
+      <a href="/admin"><%= t.navAdmin %></a>
+      <% if (settings.whatsapp_number) { %>
+        <a href="https://wa.me/<%= settings.whatsapp_number %>" target="_blank" rel="noopener noreferrer">WhatsApp</a>
+      <% } %>
+    </div>
+  </div>
+</footer>

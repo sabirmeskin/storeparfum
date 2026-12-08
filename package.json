@@ -1,0 +1,42 @@
+{
+  "name": "storeparfum",
+  "version": "1.0.0",
+  "description": "Bilingual (FR/AR) luxury perfume store optimized for Heroku, Neon Serverless Postgres, and Cloudinary.",
+  "main": "server.js",
+  "engines": {
+    "node": ">=20.x"
+  },
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node --watch server.js",
+    "db:init": "node db/init.js"
+  },
+  "keywords": [
+    "perfume",
+    "ecommerce",
+    "bilingual",
+    "arabic",
+    "french",
+    "rtl",
+    "express",
+    "neon",
+    "postgres",
+    "cloudinary",
+    "heroku"
+  ],
+  "license": "MIT",
+  "dependencies": {
+    "cloudinary": "^1.41.3",
+    "compression": "^1.7.5",
+    "connect-pg-simple": "^10.0.0",
+    "cookie-parser": "^1.4.7",
+    "dotenv": "^16.4.7",
+    "ejs": "^3.1.10",
+    "express": "^4.21.2",
+    "express-session": "^1.18.1",
+    "helmet": "^8.0.0",
+    "multer": "^1.4.5-lts.2",
+    "multer-storage-cloudinary": "^4.0.0",
+    "pg": "^8.13.1"
+  }
+}

@@ -1,0 +1,68 @@
+<%- include('../partials/admin-layout-start') %>
+
+<div class="card">
+  <div class="card-header">
+    <h2><%= t.navProducts %> (<%= products.length %>)</h2>
+    <a href="/admin/products/new" class="btn btn-primary">+ <%= t.newProduct %></a>
+  </div>
+
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>Image</th>
+          <th>FR / AR</th>
+          <th>Category</th>
+          <th>Variants</th>
+          <th>Status</th>
+          <th>Actions</th>
+        </tr>
+      </thead>
+      <tbody>
+        <% products.forEach(function(product) { %>
+          <tr>
+            <td>
+              <img src="<%= product.image_url || '/images/perfume-oud.svg' %>" alt="<%= product.name_fr %>" class="thumb">
+            </td>
+            <td>
+              <div><strong><%= product.name_fr %></strong></div>
+              <div style="color:var(--ink-muted); font-size:0.84rem;"><%= product.name_ar %></div>
+            </td>
+            <td>
+              <span class="badge badge-confirmed"><%= t.categories[product.category] || product.category %></span>
+            </td>
+            <td>
+              <div style="display:flex; flex-wrap:wrap; gap:0.35rem;">
+                <% product.variants.forEach(function(v) { %>
+                  <span class="badge <%= v.in_stock ? 'badge-delivered' : 'badge-cancelled' %>">
+                    <%= v.volume_label %> · <%= Number(v.price).toFixed(0) %> <%= settings.currency %>
+                  </span>
+                <% }) %>
+              </div>
+            </td>
+            <td>
+              <% if (product.active) { %>
+                <span class="badge badge-delivered">Active</span>
+              <% } else { %>
+                <span class="badge badge-cancelled">Hidden</span>
+              <% } %>
+              <% if (product.featured) { %>
+                <span class="badge badge-pending"><%= t.featuredBadge %></span>
+              <% } %>
+            </td>
+            <td>
+              <div style="display:flex; gap:0.4rem;">
+                <a href="/admin/products/<%= product.id %>/edit" class="btn btn-outline btn-sm">Edit</a>
+                <form action="/admin/products/<%= product.id %>/delete" method="POST" onsubmit="return confirm('<%= t.confirmDeleteProduct %>');" style="margin:0;">
+                  <button type="submit" class="btn btn-danger btn-sm"><%= t.deleteBtn %></button>
+                </form>
+              </div>
+            </td>
+          </tr>
+        <% }) %>
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<%- include('../partials/admin-layout-end') %>

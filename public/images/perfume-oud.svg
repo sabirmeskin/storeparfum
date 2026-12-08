@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 480" fill="none">
+  <defs>
+    <linearGradient id="bg-oud" x1="0" y1="0" x2="400" y2="480" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#F6F1E7"/>
+      <stop offset="100%" stop-color="#EAE0CE"/>
+    </linearGradient>
+    <linearGradient id="glass-oud" x1="120" y1="150" x2="280" y2="410" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#2D241E"/>
+      <stop offset="50%" stop-color="#17120F"/>
+      <stop offset="100%" stop-color="#3A2818"/>
+    </linearGradient>
+    <linearGradient id="gold-cap" x1="160" y1="60" x2="240" y2="128" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#DFBF78"/>
+      <stop offset="50%" stop-color="#C5A059"/>
+      <stop offset="100%" stop-color="#8C6A2E"/>
+    </linearGradient>
+  </defs>
+  <rect width="400" height="480" fill="url(#bg-oud)"/>
+  <ellipse cx="200" cy="422" rx="95" ry="14" fill="#141210" fill-opacity="0.14"/>
+  <rect x="166" y="64" width="68" height="58" rx="6" fill="url(#gold-cap)"/>
+  <rect x="176" y="122" width="48" height="22" fill="#B59049"/>
+  <rect x="114" y="144" width="172" height="266" rx="22" fill="url(#glass-oud)" stroke="#C5A059" stroke-opacity="0.45" stroke-width="2"/>
+  <rect x="128" y="158" width="144" height="238" rx="14" stroke="#DFBF78" stroke-opacity="0.2" stroke-width="1"/>
+  <rect x="142" y="218" width="116" height="122" rx="6" fill="#F9F6F0"/>
+  <rect x="148" y="224" width="104" height="110" rx="4" stroke="#C5A059" stroke-width="1"/>
+  <text x="200" y="256" text-anchor="middle" font-family="Georgia, serif" font-size="11" letter-spacing="3" fill="#8C6A2E">MAISON ATLAS</text>
+  <text x="200" y="286" text-anchor="middle" font-family="Georgia, serif" font-size="18" font-weight="bold" fill="#141210">OUD IMPÉRIAL</text>
+  <text x="200" y="314" text-anchor="middle" font-family="sans-serif" font-size="10" letter-spacing="2" fill="#6E655B">EXTRAIT DE PARFUM</text>
+</svg>

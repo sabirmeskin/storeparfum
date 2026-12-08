@@ -1,0 +1,172 @@
+<%- include('../partials/head') %>
+<%- include('../partials/header') %>
+
+<main>
+  <section class="hero">
+    <div class="container hero-content">
+      <span class="hero-eyebrow"><%= pick(settings, 'store_name') %></span>
+      <h1><%= pick(settings, 'hero_title') %></h1>
+      <p><%= pick(settings, 'hero_subtitle') %></p>
+    </div>
+  </section>
+
+  <section id="trust" class="trust-strip">
+    <div class="container trust-grid">
+      <div class="trust-item">
+        <div class="trust-icon">✦</div>
+        <div>
+          <h3><%= t.trustAuthTitle %></h3>
+          <p><%= t.trustAuthDesc %></p>
+        </div>
+      </div>
+      <div class="trust-item">
+        <div class="trust-icon icon-dir">➔</div>
+        <div>
+          <h3><%= t.trustDeliveryTitle %></h3>
+          <p><%= t.trustDeliveryDesc %></p>
+        </div>
+      </div>
+      <div class="trust-item">
+        <div class="trust-icon">✓</div>
+        <div>
+          <h3><%= t.trustPaymentTitle %></h3>
+          <p><%= t.trustPaymentDesc %></p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section id="catalog" class="catalog-section">
+    <div class="container">
+      <div class="catalog-toolbar">
+        <div class="category-tabs" role="tablist" aria-label="<%= t.navCategories %>">
+          <button type="button" class="cat-tab active" data-category="all"><%= t.allCategories %></button>
+          <button type="button" class="cat-tab" data-category="oriental"><%= t.categories.oriental %></button>
+          <button type="button" class="cat-tab" data-category="femme"><%= t.categories.femme %></button>
+          <button type="button" class="cat-tab" data-category="homme"><%= t.categories.homme %></button>
+          <button type="button" class="cat-tab" data-category="unisexe"><%= t.categories.unisexe %></button>
+        </div>
+
+        <div class="search-box">
+          <svg class="search-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+            <circle cx="11" cy="11" r="8"></circle>
+            <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+          </svg>
+          <input type="search" id="catalog-search" class="search-input" placeholder="<%= t.searchPlaceholder %>">
+        </div>
+      </div>
+
+      <div id="product-grid" class="product-grid">
+        <% products.forEach(function(product) {
+          const defaultVariant = product.variants.find(v => v.in_stock) || product.variants[0];
+          const searchBlob = [
+            product.name_fr,
+            product.name_ar,
+            product.notes_fr,
+            product.notes_ar,
+            product.description_fr,
+            product.description_ar,
+            product.category
+          ].join(' ').toLowerCase();
+        %>
+          <article
+            class="product-card"
+            data-product-id="<%= product.id %>"
+            data-category="<%= product.category %>"
+            data-search="<%= searchBlob %>"
+          >
+            <a href="/product/<%= product.id %>" class="product-media">
+              <img src="<%= product.image_url || '/images/perfume-oud.svg' %>" alt="<%= pick(product, 'name') %>" loading="lazy">
+              <% if (product.featured) { %>
+                <span class="badge-featured"><%= t.featuredBadge %></span>
+              <% } %>
+              <span class="badge-category"><%= t.categories[product.category] || product.category %></span>
+            </a>
+
+            <div class="product-body">
+              <a href="/product/<%= product.id %>">
+                <h2 class="product-title"><%= pick(product, 'name') %></h2>
+              </a>
+
+              <p class="product-notes">
+                <strong><%= t.olfactoryNotes %>:</strong> <%= pick(product, 'notes') %>
+              </p>
+
+              <div class="variant-row" role="group" aria-label="<%= t.selectVolume %>">
+                <% product.variants.forEach(function(variant) {
+                  const isActive = defaultVariant && variant.id === defaultVariant.id;
+                %>
+                  <button
+                    type="button"
+                    class="variant-pill <%= isActive ? 'active' : '' %> <%= !variant.in_stock ? 'out-of-stock' : '' %>"
+                    data-variant-id="<%= variant.id %>"
+                    data-price="<%= variant.price %>"
+                    data-volume="<%= variant.volume_label %>"
+                    data-in-stock="<%= variant.in_stock ? 'true' : 'false' %>"
+                  >
+                    <%= variant.volume_label %>
+                  </button>
+                <% }) %>
+              </div>
+
+              <div class="price-row">
+                <div class="price-display">
+                  <span class="starting-label"><%= t.startingFrom %> <%= Number(product.starting_price).toFixed(0) %> <%= settings.currency %></span>
+                  <span class="current-price" data-card-price>
+                    <%= defaultVariant ? Number(defaultVariant.price).toFixed(0) : '0' %> <%= settings.currency %>
+                  </span>
+                </div>
+                <span class="stock-badge <%= defaultVariant && defaultVariant.in_stock ? 'in' : 'out' %>" data-card-stock>
+                  <%= defaultVariant && defaultVariant.in_stock ? t.inStock : t.outOfStock %>
+                </span>
+              </div>
+
+              <div class="card-actions">
+                <button
+                  type="button"
+                  class="btn btn-primary"
+                  data-add-to-cart
+                  data-product-id="<%= product.id %>"
+                  data-variant-id="<%= defaultVariant ? defaultVariant.id : '' %>"
+                  <%= !defaultVariant || !defaultVariant.in_stock ? 'disabled' : '' %>
+                >
+                  <%= t.addToCart %>
+                </button>
+                <button
+                  type="button"
+                  class="btn btn-outline"
+                  data-quick-view="<%= product.id %>"
+                  title="<%= t.quickView %>"
+                >
+                  <%= t.quickView %>
+                </button>
+              </div>
+            </div>
+          </article>
+        <% }) %>
+      </div>
+
+      <div id="catalog-empty" class="empty-state" style="display:none;">
+        <p style="margin:0 0 1rem; color:var(--ink-muted);"><%= t.noProductsFound %></p>
+        <button type="button" id="reset-filters-btn" class="btn btn-outline"><%= t.resetFilters %></button>
+      </div>
+    </div>
+  </section>
+</main>
+
+<%- include('../partials/cart-drawer') %>
+<%- include('../partials/footer') %>
+
+<script>
+  window.__STORE_DATA__ = {
+    lang: "<%= lang %>",
+    currency: "<%= settings.currency %>",
+    settings: <%- settingsJson %>,
+    cities: <%- citiesJson %>,
+    products: <%- catalogJson %>,
+    i18n: <%- JSON.stringify(t).replace(/</g, '\\u003c') %>
+  };
+</script>
+<script src="/js/storefront.js"></script>
+</body>
+</html>

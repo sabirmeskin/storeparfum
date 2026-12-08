@@ -1,0 +1,45 @@
+<%- include('./head', { stylesheet: '/css/admin.css', pageTitle: typeof pageTitle !== 'undefined' ? pageTitle : t.adminTitle }) %>
+<div class="admin-shell">
+  <aside class="admin-sidebar">
+    <div class="admin-brand">
+      <strong><%= pick(settings, 'store_name') %></strong>
+      <span><%= t.adminTitle %></span>
+    </div>
+
+    <nav class="admin-nav">
+      <a href="/admin" class="<%= activeNav === 'dashboard' ? 'active' : '' %>"><%= t.navDashboard %></a>
+      <a href="/admin/products" class="<%= activeNav === 'products' ? 'active' : '' %>"><%= t.navProducts %></a>
+      <a href="/admin/orders" class="<%= activeNav === 'orders' ? 'active' : '' %>"><%= t.navOrders %></a>
+      <a href="/admin/settings" class="<%= activeNav === 'settings' ? 'active' : '' %>"><%= t.navSettings %></a>
+    </nav>
+
+    <div class="admin-sidebar-footer">
+      <div style="font-size:0.75rem; color:#B7AFA3;">
+        <%= isCloudinaryEnabled ? t.cloudinaryActive : t.localUploadFallback %>
+      </div>
+      <a href="/" target="_blank" rel="noopener noreferrer" class="btn btn-outline btn-sm" style="background:transparent; color:#F5F1EA; border-color:rgba(255,255,255,0.2);">
+        <%= t.viewStorefront %>
+      </a>
+      <form action="/admin/logout" method="POST" style="margin:0;">
+        <button type="submit" class="btn btn-danger btn-sm" style="width:100%;"><%= t.logoutBtn %></button>
+      </form>
+    </div>
+  </aside>
+
+  <main class="admin-main">
+    <div class="admin-topbar">
+      <h1><%= typeof pageTitle !== 'undefined' ? pageTitle : t.adminTitle %></h1>
+      <div class="topbar-actions">
+        <div class="lang-pill">
+          <a href="?lang=fr" class="<%= lang === 'fr' ? 'active' : '' %>">FR</a>
+          <a href="?lang=ar" class="<%= lang === 'ar' ? 'active' : '' %>">AR</a>
+        </div>
+      </div>
+    </div>
+
+    <% if (typeof flash !== 'undefined' && flash) { %>
+      <div class="alert alert-success"><%= flash %></div>
+    <% } %>
+    <% if (typeof flashError !== 'undefined' && flashError) { %>
+      <div class="alert alert-danger"><%= flashError %></div>
+    <% } %>

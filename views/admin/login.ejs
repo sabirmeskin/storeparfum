@@ -1,0 +1,39 @@
+<%- include('../partials/head', { stylesheet: '/css/admin.css', pageTitle: t.adminLoginTitle }) %>
+
+<div class="login-wrap">
+  <div class="login-card">
+    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:1rem;">
+      <strong style="color:var(--gold);"><%= pick(settings, 'store_name') %></strong>
+      <div class="lang-pill">
+        <a href="?lang=fr" class="<%= lang === 'fr' ? 'active' : '' %>">FR</a>
+        <a href="?lang=ar" class="<%= lang === 'ar' ? 'active' : '' %>">AR</a>
+      </div>
+    </div>
+
+    <h1><%= t.adminLoginTitle %></h1>
+    <p style="color:var(--ink-muted); font-size:0.9rem; margin:0 0 1.25rem;">
+      <%= t.adminLoginSubtitle %>
+    </p>
+
+    <% if (error) { %>
+      <div class="alert alert-danger"><%= error %></div>
+    <% } %>
+
+    <form action="/admin/login" method="POST" style="display:flex; flex-direction:column; gap:1rem;">
+      <div class="form-group">
+        <label for="password"><%= t.passwordLabel %></label>
+        <input type="password" id="password" name="password" class="form-control" required autofocus>
+      </div>
+      <button type="submit" class="btn btn-primary" style="width:100%; padding:0.7rem;">
+        <%= t.loginBtn %>
+      </button>
+    </form>
+
+    <div style="margin-top:1.25rem; text-align:center;">
+      <a href="/" style="font-size:0.85rem; color:var(--ink-muted);">&larr; <%= t.viewStorefront %></a>
+    </div>
+  </div>
+</div>
+
+</body>
+</html>

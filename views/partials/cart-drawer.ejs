@@ -1,0 +1,112 @@
+<div id="drawer-overlay" class="drawer-overlay" aria-hidden="true"></div>
+
+<aside id="cart-drawer" class="cart-drawer" role="dialog" aria-modal="true" aria-labelledby="cart-drawer-title">
+  <div class="drawer-header">
+    <h2 id="cart-drawer-title"><%= t.cartTitle %></h2>
+    <button type="button" id="close-cart-btn" class="modal-close" style="position:static;" aria-label="Close">&times;</button>
+  </div>
+
+  <div class="drawer-body">
+    <div id="cart-empty-state" class="empty-state" style="display:none; padding:2rem 1rem;">
+      <strong><%= t.cartEmptyTitle %></strong>
+      <p style="margin:0.4rem 0 0; color:var(--ink-muted); font-size:0.88rem;"><%= t.cartEmptyDesc %></p>
+    </div>
+
+    <div id="cart-items-list" class="cart-items-list"></div>
+
+    <form id="checkout-form" class="checkout-form" novalidate>
+      <h3><%= t.checkoutSectionTitle %></h3>
+
+      <div class="form-field">
+        <label for="checkout-name"><%= t.fullNameLabel %> *</label>
+        <input type="text" id="checkout-name" class="form-control" placeholder="<%= t.fullNamePlaceholder %>" required>
+      </div>
+
+      <div class="form-field">
+        <label for="checkout-phone"><%= t.phoneLabel %> *</label>
+        <input type="tel" id="checkout-phone" class="form-control" placeholder="<%= t.phonePlaceholder %>" required>
+      </div>
+
+      <div class="form-field">
+        <label for="checkout-city"><%= t.cityLabel %> *</label>
+        <select id="checkout-city" class="form-control" required>
+          <option value=""><%= t.cityPlaceholder %></option>
+          <% cities.forEach(function(city) { %>
+            <option value="<%= city.id %>" data-fee="<%= city.delivery_fee %>">
+              <%= pick(city, 'name') %> — <%= Number(city.delivery_fee) === 0 ? t.freeDelivery : `${Number(city.delivery_fee).toFixed(0)} ${settings.currency}` %>
+            </option>
+          <% }) %>
+        </select>
+      </div>
+
+      <div class="form-field">
+        <label for="checkout-address"><%= t.addressLabel %> *</label>
+        <textarea id="checkout-address" rows="2" class="form-control" placeholder="<%= t.addressPlaceholder %>" required></textarea>
+      </div>
+
+      <div class="form-field">
+        <label for="checkout-notes"><%= t.notesLabel %></label>
+        <input type="text" id="checkout-notes" class="form-control" placeholder="<%= t.notesPlaceholder %>">
+      </div>
+
+      <div class="totals-box">
+        <div class="total-line">
+          <span><%= t.subtotal %></span>
+          <strong id="cart-subtotal">0 <%= settings.currency %></strong>
+        </div>
+        <div class="total-line">
+          <span><%= t.deliveryFee %></span>
+          <strong id="cart-delivery">0 <%= settings.currency %></strong>
+        </div>
+        <div class="total-line grand">
+          <span><%= t.grandTotal %></span>
+          <strong id="cart-total">0 <%= settings.currency %></strong>
+        </div>
+      </div>
+
+      <div id="checkout-error" class="form-error" role="alert"></div>
+    </form>
+  </div>
+
+  <div class="drawer-actions">
+    <button type="button" id="submit-order-btn" class="btn btn-primary">
+      <%= t.submitOrderBtn %>
+    </button>
+    <button type="button" id="whatsapp-order-btn" class="btn btn-whatsapp">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+        <path d="M20.52 3.48A11.86 11.86 0 0 0 12.06 0C5.47 0 .12 5.35.12 11.94c0 2.1.55 4.16 1.6 5.97L0 24l6.27-1.64a11.9 11.9 0 0 0 5.79 1.48h.01c6.59 0 11.94-5.35 11.94-11.94 0-3.19-1.24-6.18-3.49-8.42zM12.07 21.82h-.01a9.87 9.87 0 0 1-5.04-1.38l-.36-.21-3.72.97.99-3.63-.24-.37a9.88 9.88 0 0 1-1.52-5.26c0-5.46 4.44-9.9 9.9-9.9 2.64 0 5.13 1.03 7 2.9a9.83 9.83 0 0 1 2.9 7c0 5.46-4.44 9.9-9.9 9.9zm5.43-7.42c-.3-.15-1.76-.87-2.03-.97-.27-.1-.47-.15-.67.15-.2.3-.77.97-.95 1.17-.17.2-.35.22-.65.07-.3-.15-1.26-.46-2.4-1.48-.89-.79-1.48-1.77-1.66-2.07-.17-.3-.02-.46.13-.61.13-.13.3-.35.45-.52.15-.17.2-.3.3-.5.1-.2.05-.37-.02-.52-.07-.15-.67-1.62-.92-2.22-.24-.58-.49-.5-.67-.51h-.57c-.2 0-.52.07-.8.37-.27.3-1.05 1.02-1.05 2.49s1.07 2.89 1.22 3.09c.15.2 2.11 3.22 5.11 4.52.71.31 1.27.49 1.7.63.72.23 1.37.2 1.88.12.57-.09 1.76-.72 2.01-1.41.25-.7.25-1.29.17-1.41-.07-.12-.27-.2-.57-.35z"/>
+      </svg>
+      <span><%= t.whatsappOrderBtn %></span>
+    </button>
+  </div>
+</aside>
+
+<!-- Quick View Modal -->
+<div id="quick-view-modal" class="modal-backdrop" role="dialog" aria-modal="true">
+  <div class="modal-card">
+    <button type="button" id="close-quick-view" class="modal-close" aria-label="Close">&times;</button>
+    <div id="quick-view-content" class="quick-view-grid"></div>
+  </div>
+</div>
+
+<!-- Order Confirmation Modal -->
+<div id="order-success-modal" class="modal-backdrop" role="dialog" aria-modal="true">
+  <div class="modal-card" style="max-width:520px; text-align:center;">
+    <button type="button" id="close-order-success" class="modal-close" aria-label="Close">&times;</button>
+    <h2 style="margin-top:0.25rem; font-size:1.85rem;"><%= t.orderSuccessTitle %></h2>
+    <p style="color:var(--ink-muted); margin-bottom:0.4rem;"><%= t.orderSuccessSubtitle %></p>
+    <div id="confirmed-order-code" class="order-code-pill">ORD-0000</div>
+    <p id="confirmed-order-summary" style="font-size:0.92rem; color:var(--ink); margin:0.5rem 0;"></p>
+    <p style="font-size:0.86rem; color:var(--ink-muted); margin-bottom:1.25rem;"><%= t.orderSuccessNote %></p>
+    <div style="display:flex; flex-direction:column; gap:0.6rem;">
+      <a id="confirmed-whatsapp-link" href="#" target="_blank" rel="noopener noreferrer" class="btn btn-whatsapp">
+        <%= t.sendAlsoWhatsapp %>
+      </a>
+      <button type="button" id="continue-shopping-btn" class="btn btn-outline">
+        <%= t.continueShopping %>
+      </button>
+    </div>
+  </div>
+</div>
+
+<div id="toast" class="toast" role="status" aria-live="polite"></div>

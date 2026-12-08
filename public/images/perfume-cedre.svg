@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 480" fill="none">
+  <defs>
+    <linearGradient id="bg-cedre" x1="0" y1="0" x2="400" y2="480" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#EEF0EE"/>
+      <stop offset="100%" stop-color="#D9DFDA"/>
+    </linearGradient>
+    <linearGradient id="glass-cedre" x1="115" y1="150" x2="285" y2="410" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#283631"/>
+      <stop offset="100%" stop-color="#111715"/>
+    </linearGradient>
+  </defs>
+  <rect width="400" height="480" fill="url(#bg-cedre)"/>
+  <ellipse cx="200" cy="422" rx="96" ry="14" fill="#111715" fill-opacity="0.16"/>
+  <rect x="164" y="64" width="72" height="58" rx="4" fill="#141210"/>
+  <rect x="176" y="122" width="48" height="22" fill="#C5A059"/>
+  <rect x="112" y="144" width="176" height="266" rx="12" fill="url(#glass-cedre)" stroke="#C5A059" stroke-opacity="0.5" stroke-width="2"/>
+  <rect x="142" y="218" width="116" height="122" rx="3" fill="#141210" stroke="#C5A059" stroke-width="1.2"/>
+  <text x="200" y="256" text-anchor="middle" font-family="Georgia, serif" font-size="11" letter-spacing="3" fill="#C5A059">MAISON ATLAS</text>
+  <text x="200" y="285" text-anchor="middle" font-family="Georgia, serif" font-size="16" font-weight="bold" fill="#F9F6F0">CÈDRE NOIR</text>
+  <text x="200" y="313" text-anchor="middle" font-family="sans-serif" font-size="10" letter-spacing="2" fill="#B6ADA0">EAU DE PARFUM</text>
+</svg>
