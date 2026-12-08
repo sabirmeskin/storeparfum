@@ -23,6 +23,17 @@ app.set('trust proxy', 1);
 app.set('view engine', 'ejs');
 app.set('views', path.join(__dirname, 'views'));
 
+// Enforce HTTPS behind Heroku's router in production (allows ACME HTTP-01 challenges)
+if (isProduction && process.env.FORCE_HTTPS !== 'false') {
+  app.use((req, res, next) => {
+    const proto = req.headers['x-forwarded-proto'];
+    if (proto && proto !== 'https' && !req.path.startsWith('/.well-known/')) {
+      return res.redirect(301, `https://${req.headers.host}${req.originalUrl}`);
+    }
+    return next();
+  });
+}
+
 app.use(
   helmet({
     contentSecurityPolicy: false,
