@@ -315,6 +315,22 @@ th {
   color: var(--ink);
 }
 
+.form-control.is-invalid {
+  border-color: var(--danger);
+  box-shadow: 0 0 0 3px rgba(180, 62, 62, 0.12);
+}
+
+.field-error {
+  display: none;
+  color: var(--danger);
+  font-size: 0.78rem;
+  font-weight: 600;
+}
+
+.field-error.show {
+  display: block;
+}
+
 .variant-builder-row {
   display: grid;
   grid-template-columns: 1.2fr 1fr auto auto;

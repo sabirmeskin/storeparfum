@@ -85,7 +85,14 @@ app.use(async (req, res, next) => {
 app.use((err, req, res, _next) => {
   console.error('[App Error]', err);
 
+  const wantsJson = Boolean(
+    req.xhr || (req.headers.accept && req.headers.accept.includes('application/json'))
+  );
+
   if (err && (err.name === 'MulterError' || err.code === 'INVALID_FILE_TYPE')) {
+    if (wantsJson || (req.originalUrl && req.originalUrl.startsWith('/api/'))) {
+      return res.status(400).json({ ok: false, error: err.message || 'Image upload failed' });
+    }
     const message = encodeURIComponent(err.message || 'Image upload failed');
     if (req.originalUrl && req.originalUrl.startsWith('/admin')) {
       return res.redirect(`/admin/products?err=${message}`);
@@ -93,8 +100,10 @@ app.use((err, req, res, _next) => {
     return res.status(400).json({ ok: false, error: err.message });
   }
 
-  if (req.originalUrl && req.originalUrl.startsWith('/api/')) {
-    return res.status(500).json({ ok: false, error: 'Internal server error' });
+  if (wantsJson || (req.originalUrl && req.originalUrl.startsWith('/api/'))) {
+    return res
+      .status(err && err.http_code >= 400 && err.http_code < 600 ? err.http_code : 500)
+      .json({ ok: false, error: (err && err.message) || 'Internal server error' });
   }
 
   return res.status(500).send('Internal Server Error');

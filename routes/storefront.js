@@ -278,7 +278,10 @@ router.post('/api/orders', async (req, res, next) => {
     subtotal = Math.round(subtotal * 100) / 100;
     const deliveryFee = Math.round(Number(city.delivery_fee) * 100) / 100;
     const total = Math.round((subtotal + deliveryFee) * 100) / 100;
-    const citySnapshot = `${city.name_fr} / ${city.name_ar}`;
+    const citySnapshot =
+      city.name_ar && city.name_ar !== city.name_fr
+        ? `${city.name_fr} / ${city.name_ar}`
+        : city.name_fr;
 
     let insertedOrder = null;
     for (let attempt = 0; attempt < 5; attempt++) {

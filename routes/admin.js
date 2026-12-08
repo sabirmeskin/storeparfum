@@ -9,6 +9,16 @@ const router = express.Router();
 const ALLOWED_CATEGORIES = ['homme', 'femme', 'unisexe', 'oriental'];
 const ALLOWED_ORDER_STATUSES = ['pending', 'confirmed', 'delivered', 'cancelled'];
 
+function wantsJson(req) {
+  return Boolean(
+    req.xhr || (req.headers.accept && req.headers.accept.includes('application/json'))
+  );
+}
+
+function fallbackAr(arVal, frVal) {
+  return String(arVal || '').trim() || String(frVal || '').trim();
+}
+
 function parseVariantsFromBody(body) {
   if (body.variants_json && String(body.variants_json).trim() !== '') {
     const parsed = JSON.parse(body.variants_json);
@@ -204,13 +214,30 @@ router.post('/products', upload.single('image'), async (req, res, next) => {
       active,
     } = req.body;
 
+    const cleanNameFr = String(name_fr || '').trim();
+    const cleanNameAr = fallbackAr(name_ar, cleanNameFr);
+    const cleanDescFr = String(description_fr || '').trim();
+    const cleanDescAr = fallbackAr(description_ar, cleanDescFr);
+    const cleanNotesFr = String(notes_fr || '').trim();
+    const cleanNotesAr = fallbackAr(notes_ar, cleanNotesFr);
     const cleanCategory = ALLOWED_CATEGORIES.includes(category) ? category : 'unisexe';
     const uploadedUrl = getUploadedImageUrl(req.file);
     const finalImageUrl =
       uploadedUrl || String(image_url_existing || '').trim() || '/images/perfume-oud.svg';
 
     const variants = parseVariantsFromBody(req.body);
+    if (!cleanNameFr) {
+      if (wantsJson(req)) {
+        return res.status(400).json({ ok: false, error: 'Product Name (FR) is required.' });
+      }
+      return res.redirect('/admin/products/new?err=Product+Name+(FR)+is+required');
+    }
     if (variants.length === 0) {
+      if (wantsJson(req)) {
+        return res
+          .status(400)
+          .json({ ok: false, error: 'At least one valid bottle volume variant is required.' });
+      }
       return res.redirect('/admin/products/new?err=At+least+one+volume+variant+is+required');
     }
 
@@ -220,14 +247,14 @@ router.post('/products', upload.single('image'), async (req, res, next) => {
         name_fr, name_ar, description_fr, description_ar,
         notes_fr, notes_ar, category, image_url, featured, active
       ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
-      RETURNING id`,
+      RETURNING *`,
       [
-        String(name_fr || '').trim(),
-        String(name_ar || '').trim(),
-        String(description_fr || '').trim(),
-        String(description_ar || '').trim(),
-        String(notes_fr || '').trim(),
-        String(notes_ar || '').trim(),
+        cleanNameFr,
+        cleanNameAr,
+        cleanDescFr,
+        cleanDescAr,
+        cleanNotesFr,
+        cleanNotesAr,
         cleanCategory,
         finalImageUrl,
         featured === 'on' || featured === 'true',
@@ -235,15 +262,25 @@ router.post('/products', upload.single('image'), async (req, res, next) => {
       ]
     );
 
-    const productId = prodRes.rows[0].id;
+    const savedProduct = prodRes.rows[0];
+    const savedVariants = [];
     for (const v of variants) {
-      await client.query(
-        'INSERT INTO product_variants (product_id, volume_label, price, in_stock) VALUES ($1, $2, $3, $4)',
-        [productId, v.volume_label, v.price, v.in_stock]
+      const insVar = await client.query(
+        'INSERT INTO product_variants (product_id, volume_label, price, in_stock) VALUES ($1, $2, $3, $4) RETURNING id, volume_label, price::float8 AS price, in_stock',
+        [savedProduct.id, v.volume_label, v.price, v.in_stock]
       );
+      savedVariants.push(insVar.rows[0]);
     }
 
     await client.query('COMMIT');
+    if (wantsJson(req)) {
+      return res.status(201).json({
+        ok: true,
+        product: savedProduct,
+        variants: savedVariants,
+        message: 'Product created and saved.',
+      });
+    }
     return res.redirect('/admin/products?msg=Product+created');
   } catch (err) {
     await client.query('ROLLBACK').catch(() => {});
@@ -287,10 +324,14 @@ router.post('/products/:id', upload.single('image'), async (req, res, next) => {
   const client = await getClient();
   try {
     const productId = Number.parseInt(req.params.id, 10);
-    if (!Number.isInteger(productId)) return res.redirect('/admin/products');
+    if (!Number.isInteger(productId)) {
+      if (wantsJson(req)) return res.status(400).json({ ok: false, error: 'Invalid product ID.' });
+      return res.redirect('/admin/products');
+    }
 
     const existingRes = await client.query('SELECT * FROM products WHERE id = $1', [productId]);
     if (!existingRes.rows[0]) {
+      if (wantsJson(req)) return res.status(404).json({ ok: false, error: 'Product not found.' });
       return res.redirect('/admin/products?err=Product+not+found');
     }
 
@@ -307,6 +348,12 @@ router.post('/products/:id', upload.single('image'), async (req, res, next) => {
       active,
     } = req.body;
 
+    const cleanNameFr = String(name_fr || '').trim();
+    const cleanNameAr = fallbackAr(name_ar, cleanNameFr);
+    const cleanDescFr = String(description_fr || '').trim();
+    const cleanDescAr = fallbackAr(description_ar, cleanDescFr);
+    const cleanNotesFr = String(notes_fr || '').trim();
+    const cleanNotesAr = fallbackAr(notes_ar, cleanNotesFr);
     const cleanCategory = ALLOWED_CATEGORIES.includes(category) ? category : 'unisexe';
     const uploadedUrl = getUploadedImageUrl(req.file);
     const finalImageUrl =
@@ -315,12 +362,23 @@ router.post('/products/:id', upload.single('image'), async (req, res, next) => {
       existingRes.rows[0].image_url;
 
     const variants = parseVariantsFromBody(req.body);
+    if (!cleanNameFr) {
+      if (wantsJson(req)) {
+        return res.status(400).json({ ok: false, error: 'Product Name (FR) is required.' });
+      }
+      return res.redirect(`/admin/products/${productId}/edit?err=Product+Name+(FR)+is+required`);
+    }
     if (variants.length === 0) {
+      if (wantsJson(req)) {
+        return res
+          .status(400)
+          .json({ ok: false, error: 'At least one valid bottle volume variant is required.' });
+      }
       return res.redirect(`/admin/products/${productId}/edit?err=At+least+one+variant+is+required`);
     }
 
     await client.query('BEGIN');
-    await client.query(
+    const updatedRes = await client.query(
       `UPDATE products SET
         name_fr = $1,
         name_ar = $2,
@@ -332,14 +390,15 @@ router.post('/products/:id', upload.single('image'), async (req, res, next) => {
         image_url = $8,
         featured = $9,
         active = $10
-      WHERE id = $11`,
+      WHERE id = $11
+      RETURNING *`,
       [
-        String(name_fr || '').trim(),
-        String(name_ar || '').trim(),
-        String(description_fr || '').trim(),
-        String(description_ar || '').trim(),
-        String(notes_fr || '').trim(),
-        String(notes_ar || '').trim(),
+        cleanNameFr,
+        cleanNameAr,
+        cleanDescFr,
+        cleanDescAr,
+        cleanNotesFr,
+        cleanNotesAr,
         cleanCategory,
         finalImageUrl,
         featured === 'on' || featured === 'true',
@@ -349,22 +408,25 @@ router.post('/products/:id', upload.single('image'), async (req, res, next) => {
     );
 
     const keepIds = [];
+    const savedVariants = [];
     for (const v of variants) {
       if (v.id && Number.isInteger(v.id)) {
         const upd = await client.query(
-          'UPDATE product_variants SET volume_label = $1, price = $2, in_stock = $3 WHERE id = $4 AND product_id = $5 RETURNING id',
+          'UPDATE product_variants SET volume_label = $1, price = $2, in_stock = $3 WHERE id = $4 AND product_id = $5 RETURNING id, volume_label, price::float8 AS price, in_stock',
           [v.volume_label, v.price, v.in_stock, v.id, productId]
         );
         if (upd.rows[0]) {
           keepIds.push(upd.rows[0].id);
+          savedVariants.push(upd.rows[0]);
           continue;
         }
       }
       const ins = await client.query(
-        'INSERT INTO product_variants (product_id, volume_label, price, in_stock) VALUES ($1, $2, $3, $4) RETURNING id',
+        'INSERT INTO product_variants (product_id, volume_label, price, in_stock) VALUES ($1, $2, $3, $4) RETURNING id, volume_label, price::float8 AS price, in_stock',
         [productId, v.volume_label, v.price, v.in_stock]
       );
       keepIds.push(ins.rows[0].id);
+      savedVariants.push(ins.rows[0]);
     }
 
     if (keepIds.length > 0) {
@@ -375,6 +437,14 @@ router.post('/products/:id', upload.single('image'), async (req, res, next) => {
     }
 
     await client.query('COMMIT');
+    if (wantsJson(req)) {
+      return res.status(200).json({
+        ok: true,
+        product: updatedRes.rows[0],
+        variants: savedVariants,
+        message: 'Product changes saved.',
+      });
+    }
     return res.redirect('/admin/products?msg=Product+updated');
   } catch (err) {
     await client.query('ROLLBACK').catch(() => {});
@@ -513,6 +583,11 @@ router.post('/settings', upload.single('logo'), async (req, res, next) => {
 
     const sanitizedWhatsapp = String(whatsapp_number || '').replace(/[^\d]/g, '') || '212600000000';
 
+    const storeNameFr = String(store_name_fr || '').trim();
+    const heroTitleFr = String(hero_title_fr || '').trim();
+    const heroSubFr = String(hero_subtitle_fr || '').trim();
+    const footerFr = String(footer_text_fr || '').trim();
+
     if (current && current.id) {
       await query(
         `UPDATE settings SET
@@ -529,17 +604,17 @@ router.post('/settings', upload.single('logo'), async (req, res, next) => {
           footer_text_ar = $11
         WHERE id = $12`,
         [
-          String(store_name_fr || '').trim(),
-          String(store_name_ar || '').trim(),
+          storeNameFr,
+          fallbackAr(store_name_ar, storeNameFr),
           finalLogoUrl,
           sanitizedWhatsapp,
           String(currency || 'MAD').trim() || 'MAD',
-          String(hero_title_fr || '').trim(),
-          String(hero_title_ar || '').trim(),
-          String(hero_subtitle_fr || '').trim(),
-          String(hero_subtitle_ar || '').trim(),
-          String(footer_text_fr || '').trim(),
-          String(footer_text_ar || '').trim(),
+          heroTitleFr,
+          fallbackAr(hero_title_ar, heroTitleFr),
+          heroSubFr,
+          fallbackAr(hero_subtitle_ar, heroSubFr),
+          footerFr,
+          fallbackAr(footer_text_ar, footerFr),
           current.id,
         ]
       );
@@ -555,11 +630,12 @@ router.post('/cities', async (req, res, next) => {
   try {
     const { name_fr, name_ar, delivery_fee, active } = req.body;
     const fee = Math.max(0, Number.parseFloat(delivery_fee) || 0);
+    const cityNameFr = String(name_fr || '').trim();
     await query(
       'INSERT INTO cities (name_fr, name_ar, delivery_fee, active) VALUES ($1, $2, $3, $4)',
       [
-        String(name_fr || '').trim(),
-        String(name_ar || '').trim(),
+        cityNameFr,
+        fallbackAr(name_ar, cityNameFr),
         fee,
         active === 'on' || active === 'true',
       ]
@@ -575,12 +651,13 @@ router.post('/cities/:id/edit', async (req, res, next) => {
     const cityId = Number.parseInt(req.params.id, 10);
     const { name_fr, name_ar, delivery_fee, active } = req.body;
     const fee = Math.max(0, Number.parseFloat(delivery_fee) || 0);
+    const cityNameFr = String(name_fr || '').trim();
     if (Number.isInteger(cityId)) {
       await query(
         'UPDATE cities SET name_fr = $1, name_ar = $2, delivery_fee = $3, active = $4 WHERE id = $5',
         [
-          String(name_fr || '').trim(),
-          String(name_ar || '').trim(),
+          cityNameFr,
+          fallbackAr(name_ar, cityNameFr),
           fee,
           active === 'on' || active === 'true',
           cityId,
